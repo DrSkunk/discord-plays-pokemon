@@ -1,5 +1,5 @@
 // Encoding from https://bulbapedia.bulbagarden.net/wiki/Character_encoding_(Generation_I)
-export const ReverseCharMap: any = {
+export const ReverseCharMap: Record<string, number> = {
   ' ': 0x7f,
   A: 0x80,
   B: 0x81,
@@ -96,7 +96,7 @@ export const ReverseCharMap: any = {
   '9': 0xff,
 };
 
-export const CharMap: any = {
+export const CharMap: Record<number, string> = {
   0x7f: ' ',
   0x80: 'A',
   0x81: 'B',

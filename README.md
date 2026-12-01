@@ -1,57 +1,124 @@
 # Discord plays Pokémon
 
+[![Build and Test](https://github.com/DrSkunk/discord-plays-pokemon/actions/workflows/build_test.yml/badge.svg)](https://github.com/DrSkunk/discord-plays-pokemon/actions/workflows/build_test.yml)
 [![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](https://opensource.org/licenses/ISC)
-[![TypeScript](https://img.shields.io/badge/%3C%2F%3E-TypeScript-%230074c1.svg)](http://www.typescriptlang.org/)
-[![code style: prettier](https://img.shields.io/badge/code_style-prettier-f8bc45.svg)](https://github.com/prettier/prettier)
 
-Server application made in typescript that allows a discord server to play a gameboy game using only a text channel. The bot posts a frame of the game and the players use the reactions to vote for a button to be pressed.
+A Discord bot that lets a server play a Game Boy game together. The bot posts the current frame with buttons for the Game Boy keys and presses whatever the players choose.
 
 ![Discord preview](imgs/preview.png)
 
-The `info` command also has detailed info read from the emulator's RAM like Pokémon stats.  
+`/info` shows details read from the emulator's RAM, like the stats of your Pokémon.
 ![Pokemon info](imgs/stats.png)
 
-The `map` command creates map with your current position.  
+`/map` shows your current position in Kanto.
 ![Pokemon map](imgs/map.png)
 
-It also automatically creates summary gifs every two hours.  
+Every two hours the bot posts a summary GIF of what happened.
 ![Summary example](imgs/summary-example.gif)
 
-Check the `help` command for all commands.
+## Commands
 
-## Installation
+| Command            | Description                                                               |
+| ------------------ | ------------------------------------------------------------------------- |
+| `/frame`           | Post the latest frame with the control buttons (only in the game channel) |
+| `/info [pokemon]`  | Player and party info, or details for one Pokémon (1-6)                   |
+| `/map`             | Current position on the map                                               |
+| `/settings`        | Current settings                                                          |
+| `/help`            | Help                                                                      |
+| `/save [filename]` | Create a savestate (managers only by default)                             |
+| `/load [filename]` | Load a savestate, or list them when no file is given (managers only)      |
+| `/mode <gamemode>` | Switch between Anarchy and Democracy (managers only)                      |
 
-This requires [NodeJS](https://nodejs.org/en/) to be installed.
-
-Clone `discord-plays-pokemon` into a directory and `cd` into it. Then run the command `npm install` to install all dependencies.
-
-To start the application after setting the questions and the config file, run `npm start`.
-
-## Config file
-
-Copy `.env.example` to `.env` and fill in your details:
-
-- `PREFIX`: The prefix for the commands.
-- `DISCORD_TOKEN`: Your Discord bot token.
-- `DISCORD_GUILD_ID`: The ID of the server/guild where the bot will run.
-- `DISCORD_CHANNEL_ID`: The ID of the text channel where the bot will listen to and post messages.
-- `ROMFILE`: Place your romfile in the `/roms` directory and use the filename here, like `pokemon.gb`
-- `MODE`: Either `ANARCHY` or `DEMOCRACY` (see below).
-- `DEMOCRACY_MODE_TIMEOUT`: Duration in milliseconds to wait for input in democracy mode, must be set in anarchy mode too, but it's not used then.
-- `SCALE`: Scale of the output image to be sent as an image. base resolution is 160x144. Must be between 1 and 6 inclusive. 3 is the recommended maximum.
-- `WEB_PORT`: port to run the debug interface on, e.g. when 2020 it's accessible on [`http://localhost:2020`](http://localhost:2020).
-- `SAVESTATE_INTERVAL`: Amount of minutes between autosaving. Will be saved to the `./saves` directory. Set to `0` to disable. **NOTE:** These are savestates, not ingame saves.
-
-You can create a Discord bot token by going to [the Discord developer portal](https://discord.com/developers/applications/) to create a new application. Then go to `Bot` and click `Copy` under `Token`.
-
-You can find your Guild ID and Text channel ID by enabling developer mode on your Discord client and then rightclicking the server/channel and press `Copy ID`.
+`/save`, `/load` and `/mode` are hidden for regular members by default. Server admins can change who may use them under _Server Settings → Integrations_.
 
 ## Anarchy mode vs Democracy mode
 
-When using _anarchy mode_, the first reaction will be used to press a button, others will be ignored. The bot will then reply after pressing it with a new prompt.
+In **anarchy mode** every button press is executed immediately. Presses that come in while the game is still processing the previous one replace it.
 
-When using _democracy mode_, the bot will post a screenshot and wait for a set amount. After that the move with the most votes will be executed. When it's a draw, one of the top votes will be executed randomly.
+In **democracy mode** the first press starts a voting round of `DEMOCRACY_MODE_TIMEOUT` milliseconds. Everyone gets one vote (pressing another button changes your vote) and can additionally vote to repeat the key 2-5 times. When the round ends the key with the most votes is pressed; ties go to the key that was voted for first. The repeat count is the most popular choice among the voters of the winning key.
 
-## Credits
+## Running the bot
 
-Pokémon pixel font by SpyroSteak on Fontstruct: https://fontstruct.com/fontstructions/show/299827/pokemon_pixel_font
+### 1. Create the bot
+
+1. Create an application in the [Discord developer portal](https://discord.com/developers/applications/) and copy the token under **Bot**.
+2. Invite it with the `bot` and `applications.commands` scopes and the _View Channel_, _Send Messages_, _Attach Files_ and _Embed Links_ permissions.
+3. Enable developer mode in Discord, then right-click your server and the game channel and choose **Copy ID**.
+
+No privileged intents are needed.
+
+### 2. Download
+
+Download the zip for your platform from the [latest release](https://github.com/DrSkunk/discord-plays-pokemon/releases/latest) and extract it. It contains a single executable; you don't need to install Bun or Node.js. Verify the download against `SHA256SUMS.txt` if you like.
+
+On macOS you may need to remove the quarantine flag first: `xattr -d com.apple.quarantine ./discord-plays-pokemon-macos-*`.
+
+### 3. Configure
+
+In the folder you'll run the bot from:
+
+1. Copy `config.example` to `.env` and fill in at least `DISCORD_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_CHANNEL_ID` and `ROMFILE`.
+2. Put your ROM in a `roms` folder (for example `roms/pokemon-red.gb` with `ROMFILE=pokemon-red.gb`). You need to supply your own legally obtained ROM.
+
+The bot creates `saves/` and `frames/` next to it. Values from the real environment take precedence over `.env`.
+
+| Variable                 | Default     | Description                                                                                             |
+| ------------------------ | ----------- | ------------------------------------------------------------------------------------------------------- |
+| `DISCORD_TOKEN`          | required    | Bot token                                                                                               |
+| `DISCORD_GUILD_ID`       | required    | Server ID; slash commands are registered here                                                           |
+| `DISCORD_CHANNEL_ID`     | required    | Channel where frames, GIFs and `/frame` are used                                                        |
+| `ROMFILE`                | required    | File in `roms/`, or a relative/absolute path                                                            |
+| `MODE`                   | `ANARCHY`   | `ANARCHY` or `DEMOCRACY`                                                                                |
+| `DEMOCRACY_MODE_TIMEOUT` | `10000`     | Voting round length in ms (1000-900000)                                                                 |
+| `SCALE`                  | `3`         | Frame scale, 1-6 (base resolution is 160×144)                                                           |
+| `SAVESTATE_INTERVAL`     | `30`        | Minutes between automatic savestates, `0` disables it. These are emulator savestates, not in-game saves |
+| `WEB_PORT`               | `2020`      | Port of the debug web interface, `0` disables it                                                        |
+| `WEB_HOST`               | `127.0.0.1` | Address the web interface listens on                                                                    |
+| `WEB_TOKEN`              | none        | When set, the web interface requires `?token=<WEB_TOKEN>` (at least 8 characters)                       |
+| `LOG_LEVEL`              | `info`      | `debug`, `info`, `warn` or `error`                                                                      |
+
+### 4. Start
+
+```sh
+./discord-plays-pokemon          # start the bot (also registers the slash commands)
+./discord-plays-pokemon --check  # verify the executable works without connecting to Discord
+./discord-plays-pokemon --register # only (re-)register the slash commands
+```
+
+On start the most recent savestate is loaded automatically. Use `/frame` in the game channel to get the controls. Stop the bot with <kbd>Ctrl</kbd>+<kbd>C</kbd>; it saves a savestate before exiting.
+
+### Docker
+
+```sh
+docker run -d --name discord-plays-pokemon \
+  --env-file .env \
+  -v "$PWD/roms:/app/roms:ro" \
+  -v "$PWD/saves:/app/saves" \
+  -v "$PWD/frames:/app/frames" \
+  ghcr.io/drskunk/discord-plays-pokemon:stable
+```
+
+The container runs as the unprivileged `bun` user, so the mounted `saves` and `frames` folders must be writable by UID 1000. To reach the web interface from outside the container, set `WEB_HOST=0.0.0.0` and a `WEB_TOKEN`, and publish the port with `-p 127.0.0.1:2020:2020`.
+
+## Debug web interface
+
+The bot serves a live view of the game with buttons for every key, a fast-text toggle and savestate management on `http://127.0.0.1:2020`. Anyone who can reach it controls the game and the savestates, so it only listens on localhost by default. If you expose it, always set `WEB_TOKEN` and open `http://<host>:2020/?token=<WEB_TOKEN>`, preferably behind HTTPS.
+
+## Development
+
+Requires [Bun](https://bun.sh) (see `packageManager` in `package.json` for the version).
+
+```sh
+bun install
+bun run dev            # start with auto-reload
+bun test               # unit tests
+bun run lint           # oxlint + prettier
+bun run typecheck
+bun run build:executable  # standalone executable in dist/
+```
+
+A pre-commit hook runs the tests and lint-staged. Releases are built by GitHub Actions when a `v*` tag matching the `package.json` version is pushed: executables for Windows, macOS and Linux are attached to the GitHub release, and a Docker image is published to GHCR.
+
+## Licenses
+
+The source code in this repository is ISC licensed. The emulator, [serverboy](https://github.com/DrSkunk/serverboy.js), is GPL-2.0 licensed and is bundled into the release executables and Docker image; see `THIRD_PARTY_LICENSES.txt` in the release for all bundled dependencies.

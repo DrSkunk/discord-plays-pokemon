@@ -1,5 +1,16 @@
-import { Gym } from './Gym';
-import { Pokemon } from './Pokemon';
+import type { Gym } from './Gym';
+import type { Pokemon } from './Pokemon';
+
+export type MapPosition = {
+  name: string;
+  x: number;
+  y: number;
+};
+
+export type Location = {
+  name: string;
+  location: MapPosition;
+};
 
 export type Stats = {
   playerName: string;
@@ -8,12 +19,6 @@ export type Stats = {
   money: number;
   time: string;
   gyms: Gym[];
-  location: {
-    name: string;
-    location: {
-      name: string;
-      x: number;
-      y: number;
-    };
-  };
+  /** `null` when the game has not loaded a known map yet. */
+  location: Location | null;
 };

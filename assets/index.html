@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -16,11 +16,16 @@
       .disconnected {
         background-color: red;
       }
+      #canvas {
+        width: 480px;
+        height: 432px;
+        image-rendering: pixelated;
+      }
     </style>
   </head>
   <body>
     <div id="connection"></div>
-    <canvas id="canvas" width="300" height="300"></canvas>
+    <canvas id="canvas" width="160" height="144"></canvas>
     <div>
       <button onclick="pressKey('UP')">⬆️</button>
       <button onclick="pressKey('DOWN')">⬇️</button>
@@ -44,11 +49,18 @@
       <button onclick="loadState()">Load selected savestate</button>
     </div>
     <script>
-      const url = 'ws://' + window.location.host;
+      const token = new URLSearchParams(window.location.search).get('token');
+      const protocol =
+        window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+      const url =
+        protocol +
+        window.location.host +
+        '/ws' +
+        (token ? '?token=' + encodeURIComponent(token) : '');
       const ctx = document.getElementById('canvas').getContext('2d');
       const connectedText = document.getElementById('connection');
       const saveStatesList = document.getElementById('savestates');
-      let webSocket = new WebSocket(url);
+      let webSocket;
 
       function connected() {
         connectedText.classList.remove('disconnected');
@@ -74,18 +86,16 @@
         webSocket.onclose = () => {
           console.log('The connection was lost. Retrying in 1 second.');
           disconnected();
-          setTimeout(openConnection(), 1000);
+          setTimeout(openConnection, 1000);
         };
 
         webSocket.onmessage = (event) => {
           const msg = JSON.parse(event.data);
-          console.log('received command', msg.command);
-
           switch (msg.command) {
             case 'frame':
               const img = new Image();
+              img.onload = () => ctx.drawImage(img, 0, 0);
               img.src = 'data:image/png;base64,' + msg.imageString;
-              ctx.drawImage(img, 0, 0);
               break;
             case 'saveStates':
               for (let i = saveStatesList.options.length - 1; i >= 0; i--) {
@@ -123,7 +133,7 @@
       }
 
       function send(msg) {
-        console.log('sending', msg);
+        if (webSocket.readyState !== WebSocket.OPEN) return;
         webSocket.send(JSON.stringify(msg));
       }
       openConnection();

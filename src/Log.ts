@@ -1,56 +1,65 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-class Log {
-  public warn(...message: any) {
-    // Yellow
-    console.warn(
-      '\x1b[33m%s',
-      this.getTimestamp(),
-      '- WARN -',
-      ...message,
-      '\x1b[0m'
-    );
-  }
+/* oxlint-disable no-console */
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
-  public error(...message: any) {
-    // Red
+const levels: Record<LogLevel, number> = {
+  debug: 0,
+  info: 1,
+  warn: 2,
+  error: 3,
+};
+let minLevel = levels.info;
+
+function timestamp(): string {
+  return new Date().toISOString();
+}
+
+export const Log = {
+  setLevel(level: LogLevel): void {
+    minLevel = levels[level];
+  },
+  debug(...message: unknown[]): void {
+    if (minLevel <= levels.debug) {
+      console.debug(
+        '\x1b[35m%s',
+        timestamp(),
+        '- DEBUG -',
+        ...message,
+        '\x1b[0m'
+      );
+    }
+  },
+  info(...message: unknown[]): void {
+    if (minLevel <= levels.info) {
+      console.info(
+        '\x1b[36m%s',
+        timestamp(),
+        '- INFO -',
+        ...message,
+        '\x1b[0m'
+      );
+    }
+  },
+  warn(...message: unknown[]): void {
+    if (minLevel <= levels.warn) {
+      console.warn(
+        '\x1b[33m%s',
+        timestamp(),
+        '- WARN -',
+        ...message,
+        '\x1b[0m'
+      );
+    }
+  },
+  error(...message: unknown[]): void {
     console.error(
       '\x1b[31m%s',
-      this.getTimestamp(),
+      timestamp(),
       '- ERROR -',
       ...message,
       '\x1b[0m'
     );
-  }
-
-  public info(...message: any) {
-    // Blue
-    console.info(
-      '\x1b[36m%s',
-      this.getTimestamp(),
-      '- INFO -',
-      ...message,
-      '\x1b[0m'
-    );
-  }
-
-  public log(...message: any) {
-    console.log(this.getTimestamp(), '- LOG -', ...message);
-  }
-
-  public debug(...message: any) {
-    // Magenta
-    console.debug(
-      '\x1b[35m%s',
-      this.getTimestamp(),
-      '- DEBUG -',
-      ...message,
-      '\x1b[0m'
-    );
-  }
-  private getTimestamp() {
-    return new Date().toISOString();
-  }
-}
-
-const log = new Log();
-export { log as Log };
+  },
+  log(...message: unknown[]): void {
+    console.log(...message);
+  },
+};

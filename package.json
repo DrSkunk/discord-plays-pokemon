@@ -1,63 +1,52 @@
 {
   "name": "discord-plays-pokemon",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Play any gameboy game together with friends by using Discord",
-  "main": "index.js",
+  "type": "module",
+  "private": true,
   "scripts": {
-    "start": "tsc && node dist/index.js",
-    "develop": "./node_modules/nodemon/bin/nodemon.js -e ts  --exec \"npm run start\"",
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "lint": "eslint '*/**/*.{js,ts,tsx}' --fix",
-    "prettier-format": "prettier --config .prettierrc '**/*.{js,ts,tsx,json,md,html}' --write",
-    "build": "tsc"
+    "start": "bun src/index.ts",
+    "dev": "bun --watch src/index.ts",
+    "register": "bun src/index.ts --register",
+    "check": "bun src/index.ts --check",
+    "build:executable": "bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig src/index.ts --outfile dist/discord-plays-pokemon",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint && prettier --check \"**/*.{js,ts,tsx}\"",
+    "lint:fix": "oxlint --fix && prettier --write \"**/*.{js,ts,tsx}\"",
+    "format": "prettier --write .",
+    "prepare": "husky || true"
   },
   "author": "Sebastiaan Jansen",
   "license": "ISC",
-  "dependencies": {
-    "@types/node": "^14.14.31",
-    "canvas": "^2.11.2",
-    "dayjs": "^1.10.4",
-    "discord.js": "^14.22.1",
-    "dotenv": "^8.2.0",
-    "gifencoder": "^2.0.1",
-    "node-cron": "^3.0.0",
-    "png-file-stream": "^1.2.1",
-    "pngjs": "^6.0.0",
-    "serverboy": "git+https://github.com/DrSkunk/serverboy.js.git"
-  },
-  "devDependencies": {
-    "@types/gifencoder": "^2.0.0",
-    "@types/glob": "^7.1.3",
-    "@types/node-cron": "^2.0.3",
-    "@types/pngjs": "^6.0.0",
-    "@types/ws": "^7.4.0",
-    "@typescript-eslint/eslint-plugin": "^4.16.1",
-    "@typescript-eslint/parser": "^4.16.1",
-    "eslint": "^7.21.0",
-    "eslint-config-prettier": "^8.1.0",
-    "eslint-plugin-prettier": "^3.3.1",
-    "husky": "^5.1.3",
-    "lint-staged": "^10.5.4",
-    "nodemon": "^2.0.7",
-    "prettier": "^2.2.1",
-    "typescript": "^5.9.2"
-  },
-  "husky": {
-    "hooks": {
-      "pre-commit": "lint-staged"
-    }
-  },
   "lint-staged": {
-    "*.{js,jsx}": [
-      "eslint --fix",
+    "*.ts": [
+      "oxlint --fix",
       "prettier --write"
     ],
-    "*.{json,md,html}": [
+    "*.{json,md,yml,yaml,html}": [
       "prettier --write"
     ]
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/DrSkunk/discord-plays-pokemon.git"
+  },
+  "packageManager": "bun@1.4.5",
+  "dependencies": {
+    "discord.js": "^14.28.1",
+    "gifenc": "^1.0.3",
+    "pngjs": "^7.0.0",
+    "serverboy": "github:DrSkunk/serverboy.js#0cdfdf04fad4861c9691ea83f2b43192fa2e41a3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "@types/pngjs": "^6.0.5",
+    "husky": "9",
+    "lint-staged": "^17.6.3",
+    "oxlint": "^1.96.0",
+    "prettier": "3",
+    "typescript": "^7.0.2"
   }
 }

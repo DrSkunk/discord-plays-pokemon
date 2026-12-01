@@ -1,7 +1,7 @@
 // NOTE: power and accuracy are in large parts incorrectly parsed
 // It's possible some URLs are invalid
 
-import { Move } from '../types/Move';
+import type { Move } from '../types/Move';
 
 // Source: https://bulbapedia.bulbagarden.net/wiki/List_of_moves
 export const Moves: Move[] = [

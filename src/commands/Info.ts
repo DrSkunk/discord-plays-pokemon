@@ -1,110 +1,99 @@
-import {
-  EmbedBuilder,
-  SlashCommandBuilder,
-  ChatInputCommandInteraction,
-} from 'discord.js';
-import { getDiscordInstance } from '../DiscordClient';
+import { EmbedBuilder, MessageFlags, SlashCommandBuilder } from 'discord.js';
 import { getGameboyInstance } from '../GameboyClient';
-import { Command } from '../types/Command';
+import type { Command } from '../types/Command';
+import type { Pokemon } from '../types/Pokemon';
+import type { Stats } from '../types/Stats';
 
-const command: Command = {
-  data: new SlashCommandBuilder()
-    .setName('info')
-    .setDescription('Show info about the player and the pokemon in the party')
-    .addIntegerOption((option) =>
-      option
-        .setName('pokemon')
-        .setDescription('Pokemon number (1-6) for detailed info')
-        .setRequired(false)
-        .setMinValue(1)
-        .setMaxValue(6)
-    ),
-  execute,
-};
-
-async function execute(
-  interaction: ChatInputCommandInteraction
-): Promise<void> {
-  const client = getDiscordInstance();
-  if (!client) {
-    throw new Error('Discord did not initialize');
-  }
-  const stats = getGameboyInstance().getStats();
-  const pokemonNumber = interaction.options.getInteger('pokemon');
-
-  if (pokemonNumber === null) {
-    const shortEmbed = new EmbedBuilder();
-    shortEmbed.setAuthor({ name: stats.playerName });
-    shortEmbed.addFields(
-      { name: 'Money', value: '§' + stats.money, inline: true },
+function overviewEmbed(stats: Stats): EmbedBuilder {
+  const embed = new EmbedBuilder()
+    .setAuthor({ name: stats.playerName })
+    .addFields(
+      { name: 'Money', value: `₽${stats.money}`, inline: true },
       { name: 'Rival', value: stats.rivalName, inline: true },
       { name: 'Time', value: stats.time, inline: true },
       {
         name: 'Location',
-        value: `${stats.location.name}\nRun \`/map\` for full map`,
+        value: `${stats.location?.name ?? 'Unknown'}\nRun \`/map\` for full map`,
         inline: true,
-      }
-    );
-
-    stats.pokemon.forEach(({ nickname, name, level, hp, maxHP }, i) => {
-      shortEmbed.addFields({
+      },
+      ...stats.pokemon.map(({ nickname, name, level, hp, maxHP }, i) => ({
         name: `${i + 1} ${nickname}`,
         value: `${name} lvl ${level}\n${hp}/${maxHP} HP`,
         inline: true,
-      });
-    });
-    shortEmbed.addFields({
+      }))
+    );
+  if (stats.pokemon.length > 0) {
+    embed.addFields({
       name: 'Detailed info',
-      value: `Run \`/info pokemon:1\` to view info about the first pokémon, \`/info pokemon:2\` for the second and so on.`,
+      value:
+        'Run `/info pokemon:1` to view info about the first pokémon, `/info pokemon:2` for the second and so on.',
     });
-    const badges = stats.gyms
-      .map(({ name, done }) => `${name}: ${done ? 'Done' : 'Not done'}`)
-      .join(', ');
-    shortEmbed.addFields({ name: 'Badges', value: badges });
-
-    await interaction.reply({ embeds: [shortEmbed] });
-  } else {
-    try {
-      const pokemonIndex = pokemonNumber - 1;
-      if (pokemonIndex >= stats.pokemon.length) {
-        throw new Error('Invalid pokemon index');
-      }
-
-      const pokemon = stats.pokemon[pokemonIndex];
-      const pokemonEmbed = new EmbedBuilder();
-      let status = Object.keys(pokemon.status)
-        .filter((status) => pokemon.status[status])
-        .join(', ');
-      if (status === '') {
-        status = 'No status';
-      }
-      pokemonEmbed.setAuthor({ name: pokemon.nickname });
-      pokemonEmbed.setTitle(`${pokemon.name} lvl ${pokemon.level}`);
-      pokemonEmbed.setURL(pokemon.url);
-      pokemonEmbed.setThumbnail(pokemon.image);
-      pokemonEmbed.addFields(
-        { name: 'HP', value: `${pokemon.hp}/${pokemon.maxHP}`, inline: true },
-        { name: 'Type', value: pokemon.types.join(', '), inline: true },
-        { name: 'Status', value: status, inline: true },
-        {
-          name: 'Moves',
-          value: pokemon.moves
-            .map(({ name, pp, maxPp }) => `${name} ${pp}/${maxPp} PP`)
-            .join(', '),
-        },
-        { name: 'Attack', value: pokemon.attack.toString(), inline: true },
-        { name: 'Defense', value: pokemon.defense.toString(), inline: true },
-        { name: 'Speed', value: pokemon.speed.toString(), inline: true },
-        { name: 'Special', value: pokemon.special.toString(), inline: true }
-      );
-
-      await interaction.reply({ embeds: [pokemonEmbed] });
-    } catch (error) {
-      await interaction.reply({
-        content: `Invalid pokémon index given. Run \`/info pokemon:1\` to view info about the first pokémon, \`/info pokemon:2\` for the second and so on.`,
-        ephemeral: true,
-      });
-    }
   }
+  embed.addFields({
+    name: 'Badges',
+    value: stats.gyms
+      .map(({ name, done }) => `${name}: ${done ? 'Done' : 'Not done'}`)
+      .join(', '),
+  });
+  return embed;
 }
-export = command;
+
+function pokemonEmbed(pokemon: Pokemon): EmbedBuilder {
+  const status =
+    Object.keys(pokemon.status)
+      .filter((status) => pokemon.status[status])
+      .join(', ') || 'No status';
+  return new EmbedBuilder()
+    .setAuthor({ name: pokemon.nickname })
+    .setTitle(`${pokemon.name} lvl ${pokemon.level}`)
+    .setURL(pokemon.url)
+    .setThumbnail(pokemon.image)
+    .addFields(
+      { name: 'HP', value: `${pokemon.hp}/${pokemon.maxHP}`, inline: true },
+      { name: 'Type', value: pokemon.types.join(', '), inline: true },
+      { name: 'Status', value: status, inline: true },
+      {
+        name: 'Moves',
+        value:
+          pokemon.moves
+            .map(({ name, pp, maxPp }) => `${name} ${pp}/${maxPp} PP`)
+            .join(', ') || 'None',
+      },
+      { name: 'Attack', value: String(pokemon.attack), inline: true },
+      { name: 'Defense', value: String(pokemon.defense), inline: true },
+      { name: 'Speed', value: String(pokemon.speed), inline: true },
+      { name: 'Special', value: String(pokemon.special), inline: true }
+    );
+}
+
+export const info: Command = {
+  data: new SlashCommandBuilder()
+    .setName('info')
+    .setDescription('Show info about the player and the pokémon in the party')
+    .addIntegerOption((option) =>
+      option
+        .setName('pokemon')
+        .setDescription('Pokémon number (1-6) for detailed info')
+        .setRequired(false)
+        .setMinValue(1)
+        .setMaxValue(6)
+    ),
+  async execute(interaction) {
+    const stats = getGameboyInstance().getStats();
+    const pokemonNumber = interaction.options.getInteger('pokemon');
+
+    if (pokemonNumber === null) {
+      await interaction.reply({ embeds: [overviewEmbed(stats)] });
+      return;
+    }
+    const pokemon = stats.pokemon[pokemonNumber - 1];
+    if (!pokemon) {
+      await interaction.reply({
+        content: `There is no pokémon in slot ${pokemonNumber}. The party has ${stats.pokemon.length} pokémon.`,
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+    await interaction.reply({ embeds: [pokemonEmbed(pokemon)] });
+  },
+};

@@ -1,4 +1,4 @@
-export const Types: any = {
+export const Types: Record<number, string> = {
   0x00: 'Normal',
   0x01: 'Fighting',
   0x02: 'Flying',

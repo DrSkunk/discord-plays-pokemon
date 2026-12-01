@@ -1,42 +1,48 @@
+import { Log } from './Log';
 import { CharMap } from './mapping/CharMap';
+import { Locations } from './mapping/Locations';
 import { Moves } from './mapping/Moves';
 import { Names } from './mapping/Names';
-import { Log } from './Log';
 import { Types } from './mapping/Types';
-import { Status } from './types/Status';
-import { Stats } from './types/Stats';
-import { Pokemon } from './types/Pokemon';
-import { Gym } from './types/Gym';
-import { Locations } from './mapping/Locations';
+import type { Gym } from './types/Gym';
+import type { Move } from './types/Move';
+import type { Pokemon } from './types/Pokemon';
+import type { Stats } from './types/Stats';
+import type { Status } from './types/Status';
+
+const MAX_PARTY_SIZE = 6;
+const POKEMON_STRUCT_SIZE = 44;
+const NAME_LENGTH = 11;
 
 export class MemoryReader {
-  private _memory: number[];
-  constructor(memory: number[]) {
+  private _memory: ArrayLike<number>;
+  constructor(memory: ArrayLike<number>) {
     this._memory = memory;
   }
 
   readStats(): Stats {
-    // TODO catch when no data has been set like in the start of the game
     // Mappings from https://datacrystal.romhacking.net/wiki/Pok%C3%A9mon_Red/Blue:RAM_map#Player
-    const amountOfPokemon = this._memory[0xd163];
+    // Before a save is loaded, RAM contains garbage, so every lookup is guarded.
+    const amountOfPokemon = Math.min(this._memory[0xd163], MAX_PARTY_SIZE);
     const playerName = this.readString(0xd158);
     const rivalName = this.readString(0xd34a);
-    const pokemon = [];
+    const pokemon: Pokemon[] = [];
     for (let i = 0; i < amountOfPokemon; i++) {
-      pokemon.push(this.readPokemon(i));
+      const read = this.readPokemon(i);
+      if (read) pokemon.push(read);
     }
 
     const money = this.readMoney();
     const totalHours = this.readDoubleNumber(0xda40);
     const hours = Math.floor(totalHours % 24);
     const minutes = this.readDoubleNumber(0xda42);
-    const time = `${this.leadingZero(hours)}:${this.leadingZero(minutes)}`;
+    const time = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
     const gyms = this.readGyms();
-    const location = Locations[this._memory[0xd35e]];
+    const location = Locations[this._memory[0xd35e]] ?? null;
 
     return {
-      playerName,
-      rivalName,
+      playerName: playerName || 'Unknown',
+      rivalName: rivalName || 'Unknown',
       pokemon,
       money,
       time,
@@ -45,48 +51,33 @@ export class MemoryReader {
     };
   }
 
-  private leadingZero(input: number) {
-    if (input > 10) {
-      return input.toString();
-    }
-    return '0' + input.toString();
-  }
-
-  private readPokemon(pokemonIndex: number): Pokemon {
-    // pokemon offset = 44
-    const baseAddress = 0xd16b + 44 * pokemonIndex;
+  private readPokemon(pokemonIndex: number): Pokemon | null {
+    const baseAddress = 0xd16b + POKEMON_STRUCT_SIZE * pokemonIndex;
 
     const name = Names[this._memory[baseAddress] - 1];
+    if (!name) {
+      return null;
+    }
     const imageName = name.toLowerCase().replace('♂', '-m').replace('♀', '-f');
     const image = `https://img.pokemondb.net/sprites/bank/normal/${imageName}.png`;
     const hp = this.readDoubleNumber(baseAddress + 1);
     const status = this.getStatus(this._memory[baseAddress + 4]);
 
-    const types = [Types[this._memory[baseAddress + 5]]];
+    const types = [Types[this._memory[baseAddress + 5]] ?? 'Unknown'];
     const type2 = Types[this._memory[baseAddress + 6]];
-    if (type2 !== types[0]) {
+    if (type2 && type2 !== types[0]) {
       types.push(type2);
     }
-    const moves = [];
-    const move1 = Moves[this._memory[baseAddress + 8] - 1];
-    const move2 = Moves[this._memory[baseAddress + 9] - 1];
-    const move3 = Moves[this._memory[baseAddress + 10] - 1];
-    const move4 = Moves[this._memory[baseAddress + 11] - 1];
-    if (move1) {
-      move1.pp = this._memory[baseAddress + 29];
-      moves.push(move1);
-    }
-    if (move2) {
-      move2.pp = this._memory[baseAddress + 30];
-      moves.push(move2);
-    }
-    if (move3) {
-      move3.pp = this._memory[baseAddress + 31];
-      moves.push(move3);
-    }
-    if (move4) {
-      move4.pp = this._memory[baseAddress + 32];
-      moves.push(move4);
+    const moves: Move[] = [];
+    for (let slot = 0; slot < 4; slot++) {
+      const move = Moves[this._memory[baseAddress + 8 + slot] - 1];
+      if (move) {
+        // Copy so two pokémon with the same move don't share PP.
+        moves.push({
+          ...move,
+          pp: this._memory[baseAddress + 29 + slot] & 0x3f,
+        });
+      }
     }
 
     const level = this._memory[baseAddress + 33];
@@ -97,9 +88,10 @@ export class MemoryReader {
     const special = this.readDoubleNumber(baseAddress + 42);
 
     // nickname offset = 11
-    const nickname = this.readString(0xd2b5 + 11 * pokemonIndex);
+    const nickname =
+      this.readString(0xd2b5 + NAME_LENGTH * pokemonIndex) || name;
 
-    const url = 'https://pokemondb.net/pokedex/' + name.toLowerCase();
+    const url = 'https://pokemondb.net/pokedex/' + imageName;
 
     return {
       name,
@@ -167,7 +159,7 @@ export class MemoryReader {
 
   private readMoney(): number {
     // from https://gist.github.com/joaomaia/3892692
-    const bcd2number = function (bcd: number[]) {
+    const bcd2number = (bcd: number[]) => {
       let n = 0;
       let m = 1;
       for (let i = 0; i < bcd.length; i += 1) {
@@ -189,36 +181,32 @@ export class MemoryReader {
   private getStatus(statusByte: number): Status {
     // bitmask from https://bulbapedia.bulbagarden.net/wiki/Pok%C3%A9mon_data_structure_(Generation_I)
     // bit  value condition
-    //  3 	0x04 	Asleep
+    //  0-2 0x07 	Asleep (sleep counter)
     //  4 	0x08 	Poisoned
     //  5 	0x10 	Burned
     //  6 	0x20 	Frozen
     //  7 	0x40 	Paralyzed
     const status = {
-      asleep: (statusByte & (1 << 2)) !== 0,
+      asleep: (statusByte & 0x07) !== 0,
       poisoned: (statusByte & (1 << 3)) !== 0,
       burned: (statusByte & (1 << 4)) !== 0,
       frozen: (statusByte & (1 << 5)) !== 0,
-      Paralyzed: (statusByte & (1 << 6)) !== 0,
+      paralyzed: (statusByte & (1 << 6)) !== 0,
     };
     return status;
   }
 
   private readString(start: number): string {
-    const end = start + 10;
-    // 0x50 end of string
-    const stringTerminatorIndex = this._memory.slice(start, end).indexOf(0x50);
-    if (stringTerminatorIndex === -1) {
-      Log.error(
-        'Trying to read string in invalid range, does not contain string terminator'
-      );
-      return '';
-    }
+    const end = start + NAME_LENGTH;
     let stringBuffer = '';
-    for (let i = start; i < start + stringTerminatorIndex; i++) {
-      stringBuffer += CharMap[this._memory[i]];
+    for (let i = start; i < end; i++) {
+      // 0x50 terminates the string.
+      if (this._memory[i] === 0x50) {
+        return stringBuffer;
+      }
+      stringBuffer += CharMap[this._memory[i]] ?? '';
     }
-
-    return stringBuffer;
+    Log.debug(`No string terminator found at 0x${start.toString(16)}`);
+    return '';
   }
 }
