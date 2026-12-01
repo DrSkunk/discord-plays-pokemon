@@ -1,215 +1,113 @@
-import Discord, {
-  AttachmentBuilder,
-  EmbedBuilder,
-  TextChannel,
-  GatewayIntentBits,
+import {
   ActivityType,
-  Interaction,
-  REST,
-  Routes,
+  Client,
+  Events,
+  GatewayIntentBits,
+  MessageFlags,
+  type ChatInputCommandInteraction,
+  type Interaction,
+  type MessageCreateOptions,
 } from 'discord.js';
-import glob from 'glob';
-import { promisify } from 'util';
-import { DiscordChannelId, DiscordToken, DiscordGuildId } from './Config';
+import { commands } from './commands';
+import { getConfig } from './Config';
+import { BUTTON_PREFIX, frameController } from './FrameController';
 import { Log } from './Log';
-import { Command } from './types/Command';
+import { registerCommands } from './RegisterCommands';
+import { UserError } from './UserError';
 
-const globPromise = promisify(glob);
-
-class DiscordClient {
-  getChannel() {
-    throw new Error('Method not implemented.');
-  }
-  private _token: string;
-  private _client: Discord.Client;
-  private _channel: Discord.TextChannel;
-  private _commands: Command[];
-  public sendingMessage: boolean;
-  public failedAttempts: number;
-  public currentFrameMessage: Discord.Message | null;
-
-  get commands() {
-    return this._commands;
-  }
-
-  constructor(token: string) {
-    this._token = token;
-    this._client = new Discord.Client({
-      intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages],
-    });
-    this._channel = this._client.channels.cache.get(
-      DiscordChannelId
-    ) as TextChannel;
-    this._commands = [];
-    this.sendingMessage = false;
-    this.failedAttempts = 0;
-    this.currentFrameMessage = null;
-  }
-
-  start() {
-    this._client.on('ready', async () => {
-      Log.info(`Logged in!`);
-      this._channel = this._client.channels.cache.get(
-        DiscordChannelId
-      ) as TextChannel;
-      if (this._client.user) {
-        this._client.user.setActivity('Discord Plays Pokemon', {
-          type: ActivityType.Playing,
-        });
-        Log.info('Activity set to Discord Plays Pokemon');
-      }
-
-      // Load commands
-      const commandFiles = await globPromise(`${__dirname}/commands/*.{js,ts}`);
-      const commands = [];
-
-      for (const file of commandFiles) {
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
-        const command = require(file) as Command;
-        Log.info('Added command', command.data.name);
-        this._commands.push(command);
-        commands.push(command.data.toJSON());
-      }
-
-      // Register slash commands
-      const rest = new REST({ version: '10' }).setToken(DiscordToken);
-      try {
-        Log.info('Started refreshing application (/) commands.');
-        if (this._client.user) {
-          await rest.put(
-            Routes.applicationGuildCommands(
-              this._client.user.id,
-              DiscordGuildId
-            ),
-            { body: commands }
-          );
-        }
-        Log.info('Successfully reloaded application (/) commands.');
-      } catch (error) {
-        Log.error('Error registering slash commands:', error);
-      }
-    });
-
-    this._client.on('interactionCreate', async (interaction: Interaction) => {
-      // Handle button interactions from the frame command
-      if (
-        interaction.isButton() &&
-        interaction.customId.startsWith('pokemon_')
-      ) {
-        // This will be handled by the Frame command's interaction handler
-        return;
-      }
-
-      // Handle slash commands
-      if (!interaction.isChatInputCommand()) return;
-
-      const command = this._commands.find(
-        (c) => c.data.name === interaction.commandName
-      );
-      if (!command) {
-        Log.error(`No command matching ${interaction.commandName} was found.`);
-        return;
-      }
-
-      try {
-        await command.execute(interaction);
-      } catch (error) {
-        Log.error('Error executing command:', error);
-        const errorMessage = {
-          content: 'There was an error while executing this command!',
-          ephemeral: true,
-        };
-
-        if (interaction.replied || interaction.deferred) {
-          await interaction.followUp(errorMessage);
-        } else {
-          await interaction.reply(errorMessage);
-        }
-      }
-    });
-
-    this._client.login(this._token);
-  }
-
-  async sendMessage(
-    text: string | EmbedBuilder,
-    attachment?: AttachmentBuilder
-  ) {
-    if (!this._channel) {
-      throw new Error(
-        'Could not send message, text channel was not initialised yet.'
-      );
-    }
-    if (attachment) {
-      return this._channel.send({
-        content: typeof text === 'string' ? text : undefined,
-        embeds: typeof text === 'string' ? undefined : [text],
-        files: [attachment],
-      });
+async function replyWithError(
+  interaction: ChatInputCommandInteraction,
+  error: unknown
+): Promise<void> {
+  const content =
+    error instanceof UserError
+      ? error.message
+      : 'There was an error while executing this command!';
+  try {
+    if (interaction.replied || interaction.deferred) {
+      await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
     } else {
-      return this._channel.send({
-        content: typeof text === 'string' ? text : undefined,
-        embeds: typeof text === 'string' ? undefined : [text],
-      });
+      await interaction.reply({ content, flags: MessageFlags.Ephemeral });
     }
-  }
-
-  async updateMessage(
-    message: Discord.Message,
-    text: string | EmbedBuilder,
-    attachment?: AttachmentBuilder,
-    components?: Discord.ActionRowBuilder<Discord.ButtonBuilder>[]
-  ) {
-    if (attachment) {
-      return message.edit({
-        content: typeof text === 'string' ? text : undefined,
-        embeds: typeof text === 'string' ? undefined : [text],
-        files: [attachment],
-        components: components || [],
-      });
-    } else {
-      return message.edit({
-        content: typeof text === 'string' ? text : undefined,
-        embeds: typeof text === 'string' ? undefined : [text],
-        components: components || [],
-      });
-    }
-  }
-
-  async sendMessageWithComponents(
-    text: string | EmbedBuilder,
-    attachment?: AttachmentBuilder,
-    components?: Discord.ActionRowBuilder<Discord.ButtonBuilder>[]
-  ) {
-    if (!this._channel) {
-      throw new Error(
-        'Could not send message, text channel was not initialised yet.'
-      );
-    }
-
-    if (attachment) {
-      return this._channel.send({
-        content: typeof text === 'string' ? text : undefined,
-        embeds: typeof text === 'string' ? undefined : [text],
-        files: [attachment],
-        components: components || [],
-      });
-    } else {
-      return this._channel.send({
-        content: typeof text === 'string' ? text : undefined,
-        embeds: typeof text === 'string' ? undefined : [text],
-        components: components || [],
-      });
-    }
+  } catch (replyError) {
+    Log.error('Could not send error reply', replyError);
   }
 }
 
-let instance: DiscordClient | null = null;
+async function handleInteraction(interaction: Interaction): Promise<void> {
+  if (interaction.isButton()) {
+    if (interaction.customId.startsWith(BUTTON_PREFIX)) {
+      await frameController.handleButton(interaction);
+    }
+    return;
+  }
 
-export function initDiscord(token: string): void {
-  instance = new DiscordClient(token);
+  if (interaction.isAutocomplete()) {
+    const command = commands.find(
+      (c) => c.data.name === interaction.commandName
+    );
+    await command?.autocomplete?.(interaction);
+    return;
+  }
+
+  if (!interaction.isChatInputCommand()) return;
+
+  const command = commands.find((c) => c.data.name === interaction.commandName);
+  if (!command) {
+    Log.error(`No command matching ${interaction.commandName} was found.`);
+    return;
+  }
+  try {
+    await command.execute(interaction);
+  } catch (error) {
+    if (!(error instanceof UserError)) {
+      Log.error(`Error executing /${interaction.commandName}:`, error);
+    }
+    await replyWithError(interaction, error);
+  }
 }
 
-export function getDiscordInstance(): DiscordClient | null {
-  return instance;
+let client: Client | null = null;
+
+export function createClient(): Client {
+  const config = getConfig();
+  client = new Client({ intents: [GatewayIntentBits.Guilds] });
+
+  client.once(Events.ClientReady, async (ready) => {
+    Log.info(`Logged in as ${ready.user.tag}`);
+    ready.user.setActivity('Discord Plays Pokémon', {
+      type: ActivityType.Playing,
+    });
+    try {
+      await registerCommands(config, ready.application.id);
+    } catch (error) {
+      Log.error('Error registering slash commands:', error);
+    }
+  });
+
+  client.on(Events.InteractionCreate, (interaction) => {
+    handleInteraction(interaction).catch((error) =>
+      Log.error('Error handling interaction:', error)
+    );
+  });
+
+  client.on(Events.Error, (error) => Log.error('Discord client error:', error));
+
+  return client;
+}
+
+/** Sends a message to the configured game channel. */
+export async function sendToGameChannel(
+  options: MessageCreateOptions
+): Promise<void> {
+  if (!client?.isReady()) {
+    throw new Error('Discord client is not ready');
+  }
+  const channel = await client.channels.fetch(getConfig().DISCORD_CHANNEL_ID);
+  if (!channel?.isSendable()) {
+    throw new Error(
+      'The configured DISCORD_CHANNEL_ID is not a text channel the bot can send to'
+    );
+  }
+  await channel.send(options);
 }

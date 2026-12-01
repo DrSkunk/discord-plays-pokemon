@@ -1,43 +1,22 @@
-import { SlashCommandBuilder, ChatInputCommandInteraction } from 'discord.js';
-import { getDiscordInstance } from '../DiscordClient';
+import { SlashCommandBuilder } from 'discord.js';
 import { getGameboyInstance } from '../GameboyClient';
-import { Command } from '../types/Command';
+import type { Command } from '../types/Command';
 
-const command: Command = {
+export const save: Command = {
   data: new SlashCommandBuilder()
     .setName('save')
     .setDescription('Save the current state to a new file')
     .addStringOption((option) =>
       option
         .setName('filename')
-        .setDescription(
-          'Optional filename (timestamp will be used if not provided)'
-        )
+        .setDescription('Optional name (a timestamp is used if omitted)')
         .setRequired(false)
+        .setMaxLength(64)
     )
-    .setDefaultMemberPermissions(0), // Require admin permissions
-  execute,
+    .setDefaultMemberPermissions(0),
+  async execute(interaction) {
+    const filename = interaction.options.getString('filename') ?? undefined;
+    const saved = await getGameboyInstance().newSaveState(filename);
+    await interaction.reply({ content: `Saved to \`${saved}\`` });
+  },
 };
-
-async function execute(
-  interaction: ChatInputCommandInteraction
-): Promise<void> {
-  const client = getDiscordInstance();
-  if (!client) {
-    throw new Error('Discord did not initialize');
-  }
-
-  const filename = interaction.options.getString('filename');
-  let savedFileLocation: string;
-
-  if (filename === null) {
-    savedFileLocation = await getGameboyInstance().newSaveState();
-  } else {
-    savedFileLocation = await getGameboyInstance().newSaveState(filename);
-  }
-
-  await interaction.reply({
-    content: `Saved to \`${savedFileLocation}\``,
-  });
-}
-export = command;

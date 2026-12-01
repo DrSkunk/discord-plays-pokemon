@@ -1,17 +1,14 @@
 declare module 'serverboy' {
-  namespace serverboy {}
-  export default class Gameboy {
-    constructor();
+  export type SaveState = unknown[];
 
-    loadRom(rom: Buffer): void;
-    doFrame(): void;
+  export default class Gameboy {
+    static KEYMAP: Record<string, number>;
+    loadRom(rom: Uint8Array): boolean;
+    doFrame(): number[];
     pressKey(key: string): void;
     getScreen(): number[];
-    saveState(): void;
-    returnFromState(saveState: number[]): void;
-    getMemory(): Uint8Array;
+    getMemory(): number[];
+    saveState(): SaveState;
+    returnFromState(saveState: SaveState): void;
   }
-  export type KEYMAP = {
-    [key: string]: number;
-  };
 }

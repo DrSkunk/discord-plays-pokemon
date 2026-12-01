@@ -1,13 +1,9 @@
 // Source https://bulbapedia.bulbagarden.net/wiki/List_of_locations_by_index_number_(Generation_I)
 
+import type { Location } from '../types/Stats';
 import { MapLocations } from './MapLocation';
 
-export const Locations: {
-  [key: number]: {
-    name: string;
-    location: { name: string; x: number; y: number };
-  };
-} = {
+export const Locations: Record<number, Location> = {
   0x00: {
     name: 'Pallet Town',
     location: MapLocations.PalletTown,
@@ -257,8 +253,7 @@ export const Locations: {
     location: MapLocations.CeruleanCity,
   },
   0x3f: {
-    name:
-      'Poliwhirl for Jynx trade house (Red/Blue)\nBulbasaur adoption house (Pokémon Yellow)',
+    name: 'Poliwhirl for Jynx trade house (Red/Blue)\nBulbasaur adoption house (Pokémon Yellow)',
     location: MapLocations.CeruleanCity,
   },
   0x40: {

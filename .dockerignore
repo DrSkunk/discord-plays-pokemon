@@ -1,6 +1,17 @@
 .git
+.github
+.husky
 *Dockerfile*
 *docker-compose*
 node_modules
+dist
 roms
 saves
+frames
+imgs
+test
+.env
+licenses
+scripts
+README.md
+.vscode

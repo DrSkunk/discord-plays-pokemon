@@ -1,5 +1,5 @@
-import { Move } from './Move';
-import { Status } from './Status';
+import type { Move } from './Move';
+import type { Status } from './Status';
 
 export type Pokemon = {
   name: string;

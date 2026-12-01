@@ -3,6 +3,6 @@ export type Status = {
   poisoned: boolean;
   burned: boolean;
   frozen: boolean;
-  Paralyzed: boolean;
+  paralyzed: boolean;
   [key: string]: boolean;
 };
