@@ -113,7 +113,7 @@ export function startWebServer(
   const loopback = LOOPBACK_HOSTS.includes(config.WEB_HOST);
   if (!loopback && !config.WEB_TOKEN) {
     Log.warn(
-      `The web UI listens on ${config.WEB_HOST} without WEB_TOKEN; anyone who can reach it can control the game.`
+      'The web UI is not bound to localhost and WEB_TOKEN is not set; anyone who can reach it can control the game.'
     );
   }
 
