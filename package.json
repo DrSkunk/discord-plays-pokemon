@@ -44,8 +44,8 @@
     "@types/bun": "^1.4.5",
     "@types/pngjs": "^6.0.5",
     "husky": "9",
-    "lint-staged": "^17.6.3",
-    "oxlint": "^1.96.0",
+    "lint-staged": "^17.7.0",
+    "oxlint": "^1.97.0",
     "prettier": "3",
     "typescript": "^7.0.2"
   }
