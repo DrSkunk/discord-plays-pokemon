@@ -34,19 +34,19 @@
   },
   "packageManager": "bun@1.4.5",
   "dependencies": {
-    "discord.js": "^14.28.1",
+    "discord.js": "^14.29.0",
     "gifenc": "^1.0.3",
     "pngjs": "^7.0.0",
     "serverboy": "github:DrSkunk/serverboy.js#0cdfdf04fad4861c9691ea83f2b43192fa2e41a3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "@types/pngjs": "^6.0.5",
     "husky": "9",
-    "lint-staged": "^17.6.3",
-    "oxlint": "^1.96.0",
+    "lint-staged": "^17.7.1",
+    "oxlint": "^1.99.0",
     "prettier": "3",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }
